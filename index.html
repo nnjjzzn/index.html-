@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAMAWAH NEXUS - TACTICAL OPS</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --bg-base: #050505;
+            --panel-bg: #0a0a0a;
+            --neon-blue: #00d2ff;
+            --neon-gold: #ffd700;
+            --alert-red: #ff003c;
+            --titanium: #878681;
+            --tactical-grid: rgba(0, 210, 255, 0.05);
+            --text-main: #e0e0e0;
+        }
+
+        body { margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; background-color: var(--bg-base); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
+
+        /* اللوحة الجانبية التكتيكية */
+        .sidebar { width: 460px; background-color: var(--panel-bg); border-left: 2px solid var(--neon-blue); display: flex; flex-direction: column; z-index: 10; box-shadow: -10px 0 50px rgba(0, 210, 255, 0.1); }
+        .sidebar-header { padding: 25px; background: #000; text-align: center; border-bottom: 2px solid var(--neon-gold); position: relative; }
+        .sidebar-header h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 4px; color: var(--neon-gold); text-shadow: 0 0 15px rgba(255, 215, 0, 0.5); }
+        .sidebar-header p { margin: 5px 0 0; font-size: 11px; color: var(--neon-blue); font-family: 'Share Tech Mono', monospace; letter-spacing: 2px; }
+
+        .config-container { padding: 15px; overflow-y: auto; flex-grow: 1; background: #080808; }
+        
+        .control-group { border: 1px solid #222; margin-bottom: 15px; background: #111; position: relative; }
+        .group-header { background: #1a1a1a; color: var(--titanium); padding: 10px 15px; font-weight: 900; font-size: 13px; display: flex; justify-content: space-between; border-bottom: 1px solid #333; }
+        
+        .options-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 12px; }
+        .option-btn { background: #050505; border: 1px solid #333; padding: 10px 5px; font-size: 11px; font-weight: bold; cursor: pointer; transition: 0.2s; font-family: 'Share Tech Mono', monospace; color: var(--titanium); }
+        .option-btn:hover { border-color: var(--neon-blue); box-shadow: inset 0 0 10px rgba(0, 210, 255, 0.2); color: #fff; }
+        .option-btn.active { background: rgba(0, 210, 255, 0.1); color: var(--neon-blue); border-color: var(--neon-blue); box-shadow: 0 0 15px rgba(0, 210, 255, 0.4); text-shadow: 0 0 5px var(--neon-blue); }
+
+        /* منطقة الرادار/المخطط */
+        .viewport { flex-grow: 1; position: relative; background-color: var(--bg-base); 
+            background-image: 
+                linear-gradient(var(--tactical-grid) 1px, transparent 1px), 
+                linear-gradient(90deg, var(--tactical-grid) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+        #tactical-canvas { display: block; width: 100%; height: 100%; }
+
+        /* شاشات HUD */
+        .hud-panel { position: absolute; border: 1px solid var(--neon-blue); background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(4px); box-shadow: inset 0 0 20px rgba(0, 210, 255, 0.1); pointer-events: none; z-index: 5; padding: 15px; }
+        
+        .hud-top-right { top: 20px; right: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .data-box { border-right: 3px solid var(--neon-gold); padding-right: 10px; text-align: right; }
+        .data-box h3 { margin: 0 0 5px 0; font-size: 11px; color: var(--titanium); font-weight: 900; letter-spacing: 1px; }
+        .data-val { font-family: 'Share Tech Mono', monospace; font-size: 26px; font-weight: bold; color: #fff; text-shadow: 0 0 10px var(--neon-blue); }
+
+        /* تيرمينال الأوامر الحية (Live Terminal) */
+        .terminal-box { position: absolute; bottom: 20px; left: 20px; width: 350px; height: 120px; border: 1px solid #333; background: rgba(0,0,0,0.9); padding: 10px; font-family: 'Share Tech Mono', monospace; font-size: 10px; color: #00ff66; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+        .term-line { margin: 2px 0; opacity: 0.8; }
+
+        /* أزرار التحكم التكتيكية (Action Buttons) */
+        .action-panel { position: absolute; bottom: 20px; right: 20px; display: flex; gap: 10px; pointer-events: auto; }
+        .action-btn { background: #111; border: 1px solid var(--neon-blue); color: var(--neon-blue); padding: 10px 20px; font-family: 'Share Tech Mono', monospace; font-size: 12px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.3s; }
+        .action-btn:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 20px var(--neon-blue); }
+        .action-btn.danger { border-color: var(--alert-red); color: var(--alert-red); }
+        .action-btn.danger:hover { background: var(--alert-red); color: #fff; box-shadow: 0 0 20px var(--alert-red); }
+
+        .system-status { position: absolute; top: 20px; left: 20px; font-family: 'Share Tech Mono', monospace; font-size: 14px; font-weight: bold; padding: 10px 20px; border: 1px solid var(--neon-gold); background: rgba(0,0,0,0.8); color: var(--neon-gold); text-shadow: 0 0 5px var(--neon-gold); }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h1>SAMAWAH NEXUS</h1>
+            <p>TACTICAL KERNEL // BLACK OPS EDITION</p>
+        </div>
+        <div class="config-container" id="control-panel"></div>
+    </div>
+
+    <div class="viewport">
+        <div class="system-status" id="sys-status">SYS.SECURE // STANDBY</div>
+
+        <div class="hud-panel hud-top-right">
+            <div class="data-box" style="border-color: var(--neon-blue);"><h3>RPM CORE</h3><div class="data-val" id="rpm-val">0000</div></div>
+            <div class="data-box" style="border-color: var(--neon-gold);"><h3>OIL PSI</h3><div class="data-val" id="oil-val">00.0</div></div>
+            <div class="data-box" style="border-color: #00ff66;"><h3>FLOW RATE</h3><div class="data-val" id="flow-val">00.0</div></div>
+            <div class="data-box" style="border-color: var(--alert-red);"><h3>TEMP °C</h3><div class="data-val" id="temp-val">000</div></div>
+        </div>
+        
+        <canvas id="tactical-canvas"></canvas>
+
+        <div class="terminal-box" id="terminal">
+            <div class="term-line">NEXUS KERNEL v4.0 INITIALIZED...</div>
+            <div class="term-line">AWAITING SYSTEM CONFIGURATION...</div>
+        </div>
+
+        <div class="action-panel">
+            <button class="action-btn" id="btn-thermal" onclick="toggleThermal()">Thermal Scan</button>
+            <button class="action-btn danger" id="btn-overdrive" onclick="toggleOverdrive()">Overdrive</button>
+        </div>
+    </div>
+
+    <script>
+        // الألوان الآن تعتمد على طابع النيون والأشعة
+        const palette = ['#00d2ff', '#ffd700', '#00ff66', '#ff003c', '#b026ff', '#ff7300', '#ffffff'];
+        
+        const architectureData = [
+            { id: 'block', name: '1. الكتلة الأساسية والتدريع', opts: ['Aero-Frame', 'Titanium V', 'Carbon Core', 'X-Lattice', 'Stealth-W', 'Deep Skirt', 'Hex-Grid'] },
+            { id: 'crank', name: '2. محور الطاقة والتروس', opts: ['Forged X', 'Flatplane', 'Crossplane', 'Billet', 'Hyper-Spin', 'Pulse-Drive', 'Magnetic'] },
+            { id: 'pistons', name: '3. المكابس والضغط', opts: ['Ceramic D', 'Titanium H', 'Forged I', 'Domed High', 'Dished Low', 'Aero-Piston', 'F1-Spec'] },
+            { id: 'heads', name: '4. الرؤوس والصمامات', opts: ['Desmodromic', 'Pneumatic', 'DOHC 4V', 'Multi-Port', 'Rotary-V', 'Hyper-Flow', 'Stealth-H'] },
+            { id: 'cams', name: '5. التوقيت المعقد', opts: ['Gear Drive', 'Kevlar Belt', 'Dual Chain', 'Camless', 'VVT-Active', 'Race Lobe', 'Sync-Drive'] },
+            { id: 'manifold', name: '6. السحب والشحن', opts: ['Twin Turbo', 'Quad Turbo', 'Roots SC', 'Centrifugal', 'Ram Air', 'ITB Flow', 'Pulse-Jet'] },
+            { id: 'bolts', name: '7. ظفيرة الـ ECU', opts: ['Neural Net', 'Mil-Spec', 'Optic Data', 'CANBUS X', 'Quantum', 'Basic Loom', 'Direct-Link'] }
+        ];
+
+        const activeParts = {};
+        let engineRunning = false;
+        let time = 0;
+        let sysData = { rpm: 0, oil: 0, temp: 20, flow: 0 };
+        
+        // أوضاع التشغيل
+        let thermalMode = false;
+        let overdriveMode = false;
+
+        const panel = document.getElementById('control-panel');
+        architectureData.forEach((part, pIdx) => {
+            const group = document.createElement('div');
+            group.className = 'control-group';
+            group.innerHTML = `<div class="group-header"><span>${part.name}</span><span id="lbl-${part.id}" style="color:#555">[OFFLINE]</span></div><div class="options-grid" id="grid-${part.id}"></div>`;
+            panel.appendChild(group);
+
+            const grid = document.getElementById(`grid-${part.id}`);
+            part.opts.forEach((optName, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = `MD-${idx+1}`;
+                // كل تصميم يأخذ لون نيون من القائمة
+                let neonColor = palette[idx % palette.length];
+                btn.onclick = () => activatePart(part.id, idx, neonColor, btn, optName);
+                grid.appendChild(btn);
+            });
+        });
+
+        function activatePart(id, idx, color, btn, name) {
+            const btns = document.getElementById(`grid-${id}`).querySelectorAll('.option-btn');
+            btns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            
+            const lbl = document.getElementById(`lbl-${id}`);
+            lbl.innerText = `[${name}]`;
+            lbl.style.color = color;
+            
+            activeParts[id] = { idx, color, name };
+            logTerminal(`[INTEGRATION] Module ${id.toUpperCase()} synced -> ${name}`);
+
+            if(Object.keys(activeParts).length === architectureData.length && !engineRunning) {
+                engineRunning = true;
+                document.getElementById('sys-status').innerText = 'SYS.SECURE // ACTIVE';
+                document.getElementById('sys-status').style.color = '#00ff66';
+                document.getElementById('sys-status').style.borderColor = '#00ff66';
+                logTerminal(`[KERNEL] ALL SYSTEMS ACTIVE. COMMENCING TELEMETRY...`);
+            }
+        }
+
+        // ==========================================
+        // نظام التيرمينال (Terminal Logger)
+        // ==========================================
+        const terminal = document.getElementById('terminal');
+        function logTerminal(msg) {
+            const line = document.createElement('div');
+            line.className = 'term-line';
+            line.innerText = `> ${msg}`;
+            terminal.appendChild(line);
+            if(terminal.children.length > 7) terminal.removeChild(terminal.firstChild);
+        }
+
+        // ==========================================
+        // أزرار العمليات (Action Controls)
+        // ==========================================
+        function toggleThermal() {
+            thermalMode = !thermalMode;
+            const btn = document.getElementById('btn-thermal');
+            if(thermalMode) {
+                btn.style.background = 'var(--neon-blue)'; btn.style.color = '#000';
+                logTerminal(`[OPTICS] THERMAL IMAGING PROTOCOL ENGAGED.`);
+            } else {
+                btn.style.background = 'transparent'; btn.style.color = 'var(--neon-blue)';
+                logTerminal(`[OPTICS] THERMAL IMAGING DISENGAGED. VISUAL SPECTRUM.`);
+            }
+        }
+
+        function toggleOverdrive() {
+            if(!engineRunning) return;
+            overdriveMode = !overdriveMode;
+            const btn = document.getElementById('btn-overdrive');
+            if(overdriveMode) {
+                btn.style.background = 'var(--alert-red)'; btn.style.color = '#fff';
+                logTerminal(`[WARNING] OVERDRIVE ENGAGED. STRESS TESTING PROTOCOL ACTIVE!`);
+            } else {
+                btn.style.background = 'transparent'; btn.style.color = 'var(--alert-red)';
+                logTerminal(`[SYSTEM] OVERDRIVE DISABLED. RETURNING TO NOMINAL.`);
+            }
+        }
+
+        // ==========================================
+        // المحرك الرسومي التكتيكي (Neon Canvas)
+        // ==========================================
+        const canvas = document.getElementById('tactical-canvas');
+        const ctx = canvas.getContext('2d');
+        function resizeCanvas() { canvas.width = window.innerWidth - 460; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function applyNeon(color, blurAmount = 15) {
+            if(thermalMode) {
+                // في وضع الحرارة، الألوان تتحول إلى تدرجات الأحمر/البرتقالي
+                ctx.strokeStyle = '#ff3300';
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#ff0000';
+            } else {
+                ctx.strokeStyle = color;
+                ctx.shadowBlur = blurAmount;
+                ctx.shadowColor = color;
+            }
+        }
+
+        function clearNeon() {
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+        }
+
+        function drawTacticalGear(x, y, radius, teeth, rotation, color, styleIdx) {
+            ctx.save(); ctx.translate(x, y); ctx.rotate(rotation);
+            ctx.lineWidth = 3;
+            applyNeon(color);
+            ctx.fillStyle = 'rgba(0,0,0,0.8)';
+            
+            ctx.beginPath();
+            for (let i = 0; i < teeth; i++) {
+                let a1 = (i*2*Math.PI)/teeth, a2 = ((i+1)*2*Math.PI)/teeth;
+                ctx.lineTo(Math.cos(a1)*radius, Math.sin(a1)*radius);
+                ctx.lineTo(Math.cos(a1+0.05)*(radius+10), Math.sin(a1+0.05)*(radius+10));
+                ctx.lineTo(Math.cos(a2-0.05)*(radius+10), Math.sin(a2-0.05)*(radius+10));
+                ctx.lineTo(Math.cos(a2)*radius, Math.sin(a2)*radius);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            
+            // هندسة داخلية
+            ctx.beginPath(); ctx.arc(0,0, radius*0.4, 0, Math.PI*2); ctx.stroke();
+            for(let j=0; j<4; j++) {
+                ctx.beginPath(); ctx.moveTo(Math.cos(j*Math.PI/2)*radius*0.4, Math.sin(j*Math.PI/2)*radius*0.4);
+                ctx.lineTo(Math.cos(j*Math.PI/2)*radius*0.9, Math.sin(j*Math.PI/2)*radius*0.9); ctx.stroke();
+            }
+            clearNeon();
+            ctx.restore();
+        }
+
+        function drawArchitecture() {
+            // تأثير الشاشة الرادارية (Fade trail)
+            ctx.fillStyle = 'rgba(5, 5, 5, 0.3)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const cX = canvas.width / 2; 
+            const cY = canvas.height / 2 + 100;
+            
+            // اهتزاز الإجهاد الأقصى
+            let shakeX = overdriveMode ? (Math.random()-0.5)*4 : 0;
+            let shakeY = overdriveMode ? (Math.random()-0.5)*4 : 0;
+            ctx.translate(shakeX, shakeY);
+
+            // 1. العمود المرفقي
+            if(activeParts.crank) {
+                let s = activeParts.crank;
+                ctx.lineWidth = 15; applyNeon(s.color);
+                ctx.beginPath(); ctx.moveTo(cX-350, cY); ctx.lineTo(cX+350, cY); ctx.stroke(); clearNeon();
+                drawTacticalGear(cX+320, cY, 80, 24, time, s.color, s.idx);
+                drawTacticalGear(cX-320, cY, 40, 16, time, s.color, s.idx);
+            }
+
+            // 2. الكتلة الأساسية
+            if(activeParts.block) {
+                let s = activeParts.block;
+                ctx.lineWidth = 4; applyNeon(s.color, 10);
+                ctx.beginPath();
+                if(s.idx % 2 === 0) { ctx.rect(cX-300, cY-280, 600, 340); } 
+                else { ctx.moveTo(cX-300, cY-250); ctx.lineTo(cX, cY-150); ctx.lineTo(cX+300, cY-250); ctx.lineTo(cX+300, cY+80); ctx.lineTo(cX-300, cY+80); ctx.closePath(); }
+                ctx.stroke(); clearNeon();
+            }
+
+            // 3. المكابس
+            if(activeParts.pistons && activeParts.crank) {
+                let s = activeParts.pistons;
+                let positions = [cX-220, cX-75, cX+75, cX+220];
+                positions.forEach((x, i) => {
+                    let angle = time + (i%2===0 ? 0 : Math.PI);
+                    let pY = cY + Math.sin(angle)*65 - Math.cos(Math.asin(-Math.cos(angle)*65/180))*180;
+
+                    // أسطوانة
+                    ctx.lineWidth = 2; applyNeon('#444', 5);
+                    ctx.beginPath(); ctx.moveTo(x-50, cY-280); ctx.lineTo(x-50, cY-50); ctx.moveTo(x+50, cY-280); ctx.lineTo(x+50, cY-50); ctx.stroke();
+                    
+                    // ذراع ومكبس
+                    ctx.lineWidth = 8; applyNeon(s.color);
+                    ctx.beginPath(); ctx.moveTo(x+Math.cos(angle)*65, cY+Math.sin(angle)*65); ctx.lineTo(x, pY); ctx.stroke();
+                    ctx.strokeRect(x-45, pY-50, 90, 50);
+                    clearNeon();
+                });
+            }
+
+            // 4. الرؤوس والصمامات
+            if(activeParts.heads) {
+                let s = activeParts.heads;
+                ctx.lineWidth = 4; applyNeon(s.color);
+                ctx.strokeRect(cX-320, cY-340, 640, 60);
+                
+                // صمامات تكتيكية
+                let valveX = [cX-250, cX-190, cX-105, cX-45, cX+45, cX+105, cX+190, cX+250];
+                valveX.forEach((x, i) => {
+                    let vOpen = Math.sin(time + (i%4<2?0:Math.PI)) > 0 ? 15 : 0;
+                    ctx.beginPath(); ctx.moveTo(x, cY-340); ctx.lineTo(x, cY-280 + vOpen); ctx.stroke();
+                    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x-12, cY-280 + vOpen); ctx.lineTo(x+12, cY-280 + vOpen); ctx.stroke(); ctx.lineWidth = 4;
+                });
+                clearNeon();
+            }
+
+            // 5. الكامات والتوقيت
+            if(activeParts.cams) {
+                let s = activeParts.cams;
+                ctx.lineWidth = 3; applyNeon(s.color);
+                ctx.strokeRect(cX-320, cY-390, 640, 50); clearNeon();
+                
+                drawTacticalGear(cX-250, cY-365, 30, 16, time/2, s.color, s.idx);
+                drawTacticalGear(cX+250, cY-365, 30, 16, time/2, s.color, s.idx);
+
+                if(activeParts.crank) {
+                    ctx.lineWidth = 4; applyNeon(s.color, 5); ctx.setLineDash([10, 5]);
+                    ctx.beginPath(); ctx.moveTo(cX-320, cY); ctx.lineTo(cX-320, cY-365); ctx.lineTo(cX+250, cY-365); ctx.stroke();
+                    ctx.setLineDash([]); clearNeon();
+                }
+            }
+
+            // 6. السحب
+            if(activeParts.manifold) {
+                let s = activeParts.manifold;
+                ctx.lineWidth = 4; applyNeon(s.color);
+                
+                if(s.idx % 2 === 0) { // Turbos
+                    ctx.beginPath(); ctx.arc(cX-200, cY-450, 50, 0, Math.PI*2); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(cX+200, cY-450, 50, 0, Math.PI*2); ctx.stroke();
+                    for(let i=0; i<8; i++) {
+                        ctx.beginPath(); ctx.moveTo(cX-200, cY-450); ctx.lineTo(cX-200+Math.cos(time*10+i)*45, cY-450+Math.sin(time*10+i)*45); ctx.stroke();
+                    }
+                } else { // Intake manifold
+                    ctx.beginPath(); ctx.moveTo(cX-200, cY-390); ctx.lineTo(cX, cY-480); ctx.lineTo(cX+200, cY-390); ctx.closePath(); ctx.stroke();
+                }
+                clearNeon();
+            }
+
+            // 7. الـ ECU والظفيرة السيبرانية
+            if(activeParts.bolts) {
+                let s = activeParts.bolts;
+                ctx.lineWidth = 3; applyNeon(s.color);
+                
+                // شريط حماية علوي
+                ctx.strokeRect(cX-340, cY-410, 680, 20);
+                
+                // ECU Box مع بيانات برمجية (Hex)
+                ctx.strokeRect(cX+360, cY-300, 80, 140);
+                ctx.font = "10px monospace"; ctx.fillStyle = s.color;
+                ctx.fillText("0xFE2A", cX+370, cY-280); ctx.fillText("0x88C1", cX+370, cY-260);
+                
+                // خطوط بيانات (Data lines) تتحرك
+                ctx.setLineDash([5, 10]); ctx.lineDashOffset = -time*20;
+                ctx.beginPath(); ctx.moveTo(cX+360, cY-230); ctx.lineTo(cX+250, cY-390); ctx.stroke();
+                ctx.setLineDash([]); clearNeon();
+            }
+
+            // استعادة الإزاحة
+            ctx.translate(-shakeX, -shakeY);
+
+            // تحديث التيليمتري التكتيكي
+            if(engineRunning) {
+                time += overdriveMode ? 0.2 : 0.08;
+                let targetRpm = overdriveMode ? 15000 : 8500;
+                
+                if(sysData.rpm < targetRpm) sysData.rpm += (overdriveMode ? 350 : 85);
+                else if (!overdriveMode && sysData.rpm > targetRpm) sysData.rpm -= 250;
+
+                sysData.oil = 70 + Math.random()* (overdriveMode ? 20 : 5);
+                
+                let targetTemp = overdriveMode ? 145 : 95;
+                if(sysData.temp < targetTemp) sysData.temp += (overdriveMode ? 0.8 : 0.1);
+                else if (!overdriveMode && sysData.temp > targetTemp) sysData.temp -= 0.5;
+
+                sysData.flow = (sysData.rpm * 0.005).toFixed(2);
+                
+                if(overdriveMode && Math.random() > 0.9) logTerminal(`[ALERT] CORE TEMP CRITICAL: ${Math.floor(sysData.temp)}C`);
+            }
+
+            document.getElementById('rpm-val').innerText = Math.floor(sysData.rpm).toString().padStart(4, '0');
+            document.getElementById('oil-val').innerText = sysData.oil.toFixed(1);
+            document.getElementById('temp-val').innerText = Math.floor(sysData.temp);
+            document.getElementById('temp-val').style.color = (sysData.temp > 120) ? 'var(--alert-red)' : '#fff';
+            document.getElementById('flow-val').innerText = sysData.flow;
+
+            requestAnimationFrame(drawArchitecture);
+        }
+
+        drawArchitecture();
+    </script>
+</body>
+</html>
